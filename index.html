@@ -23,6 +23,9 @@
   .bar button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; background: #e2b15b; color: #3b1d16; cursor: pointer; }
   .bar button.alt { background: transparent; color: #f6e7d6; box-shadow: inset 0 0 0 1px rgba(246, 231, 214, .35); }
   .bar button:focus-visible, .bar input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .seg { display: flex; gap: 4px; }
+  .bar button.alt[aria-pressed="true"] { background: #e2b15b; color: #3b1d16; box-shadow: none; }
+  .top .vdesc { margin-top: 10px; font-weight: 700; font-size: 14px; color: #3b1d16; max-width: 420px; }
   #load { position: fixed; inset: 0; display: grid; place-items: center; font-weight: 700; letter-spacing: .1em; }
 </style>
 </head>
@@ -31,9 +34,13 @@
   <small>Aida's Bakery House</small>
   <h1>«Aidas iftixori» statuetkasi</h1>
   <p>Aylantirish — sichqoncha yoki barmoq bilan torting · yaqinlashtirish — g'ildirak yoki ikki barmoq</p>
+  <p id="vdesc" class="vdesc"></p>
 </div>
 <div id="load">YUKLANMOQDA…</div>
 <div class="bar">
+  <span class="seg" role="group" aria-label="Forma varianti">
+    <button data-v="asl" class="alt">Asl</button><button data-v="a" class="alt">A</button><button data-v="b" class="alt">B</button>
+  </span>
   <label for="name">Ism familiya <input id="name" value="ISM FAMILIYA" maxlength="40" autocomplete="off"></label>
   <button id="front" class="alt">Old</button>
   <button id="side" class="alt">Yon</button>
@@ -126,23 +133,41 @@ const mdfGeo = extrude(M.mdf, H, 1.2);
 add(mdfGeo, new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06 }),
   m => m.rotation.x = -Math.PI / 2);
 
-// qora akril 3 mm
-add(extrude(M.black, A, 0.25), new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }),
-  m => { m.rotation.x = -Math.PI / 2; m.position.y = H; });
-
-// shaffof akril lavha 3 mm (shiplar qora akril pazidan o'tib MDF ga tegadi)
-add(extrude(M.plate, A, 0.35), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, thickness: A, ior: 1.49, roughness: 0,
-  attenuationColor: new THREE.Color(0xd8efe8), attenuationDistance: 60, specularIntensity: 1, envMapIntensity: 0.8 }),
-  m => { m.position.z = -A / 2; m.castShadow = false; });
-
-// UF bosma: logo va yozuvlar lavhaning old yuzida
+// forma variantlari (asl / a / b): qora akril, shaffof lavha, UF bosma, oltin akril — har biri o'z guruhida
+const blackMat = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 });
+const plateMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, thickness: A, ior: 1.49, roughness: 0,
+  attenuationColor: new THREE.Color(0xd8efe8), attenuationDistance: 60, specularIntensity: 1, envMapIntensity: 0.8 });
+const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xf2c46e, metalness: 1, roughness: 0.12, envMapIntensity: 1.6 });
+const prints = { 'print.png': print, 'print_a.png': await tex('print_a.png') };
 const [x0, y0, x1, y1] = M.print_box;
-add(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshStandardMaterial({ map: print, transparent: true, alphaTest: 0.02, roughness: 0.45 }),
-  m => { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, A / 2 + 0.03); m.castShadow = false; });
-
-// oltin oyna akril boshoqlar, lavhaning old yuziga yopishtirilgan
-add(extrude(M.gold, A, 0.3), new THREE.MeshPhysicalMaterial({ color: 0xf2c46e, metalness: 1, roughness: 0.12, envMapIntensity: 1.6 }),
-  m => m.position.z = A / 2 + 0.08);
+const groups = {};
+for (const [k, v] of Object.entries(M.v)) {
+  const grp = groups[k] = new THREE.Group(); grp.visible = false; scene.add(grp);
+  const put = (geo, mat, f) => { const m = add(geo, mat, f); scene.remove(m); grp.add(m); };
+  put(extrude(v.black, A, 0.25), blackMat, m => { m.rotation.x = -Math.PI / 2; m.position.y = H; });
+  // shaffof akril lavha 3 mm (shiplar qora akril pazidan o'tib MDF ga tegadi)
+  put(extrude(v.plate, A, 0.35), plateMat, m => { m.position.z = -A / 2; m.castShadow = false; });
+  // UF bosma: logo va yozuvlar lavhaning old yuzida
+  put(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshStandardMaterial({ map: prints[v.print], transparent: true, alphaTest: 0.02, roughness: 0.45 }),
+    m => { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, A / 2 + 0.03); m.castShadow = false; });
+  // oltin oyna akril (boshoqlar, A/B da sarlavha ham), lavhaning old yuziga yopishtirilgan
+  put(extrude(v.gold, A, 0.3), goldMat, m => m.position.z = A / 2 + 0.08);
+}
+const about = {
+  asl: 'Asl dizayn — Corel faylidagi holati',
+  a: 'A — asl forma: lavha kengroq (76→92 mm), boshoq kattaroq, sarlavha oltin akril, qora akril 150×40',
+  b: 'B — yangi forma: yumshoq gumbaz tepa, boshoq poyasidan o\'sgan oltin barg-chiziq, sarlavha oltin akril',
+};
+const vbtn = [...document.querySelectorAll('[data-v]')];
+function show(k) {
+  if (!groups[k]) k = 'a';
+  for (const [g, grp] of Object.entries(groups)) grp.visible = g === k;
+  vbtn.forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k));
+  document.getElementById('vdesc').textContent = about[k];
+  history.replaceState(null, '', '#' + k);
+}
+vbtn.forEach(b => b.onclick = () => show(b.dataset.v));
+show(location.hash.slice(1));
 
 // MDF old tomonidagi oltin plastinka va ism
 const mdfFront = Math.max(...M.mdf.flatMap(p => p[0].map(q => -q[1])));
