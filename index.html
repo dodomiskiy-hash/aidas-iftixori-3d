@@ -23,9 +23,6 @@
   .bar button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; background: #e2b15b; color: #3b1d16; cursor: pointer; }
   .bar button.alt { background: transparent; color: #f6e7d6; box-shadow: inset 0 0 0 1px rgba(246, 231, 214, .35); }
   .bar button:focus-visible, .bar input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .seg { display: flex; gap: 4px; }
-  .bar button.alt[aria-pressed="true"] { background: #e2b15b; color: #3b1d16; box-shadow: none; }
-  .top .vdesc { margin-top: 10px; font-weight: 700; font-size: 14px; color: #3b1d16; max-width: 420px; }
   #load { position: fixed; inset: 0; display: grid; place-items: center; font-weight: 700; letter-spacing: .1em; }
 </style>
 </head>
@@ -34,13 +31,9 @@
   <small>Aida's Bakery House</small>
   <h1>«Aidas iftixori» statuetkasi</h1>
   <p>Aylantirish — sichqoncha yoki barmoq bilan torting · yaqinlashtirish — g'ildirak yoki ikki barmoq</p>
-  <p id="vdesc" class="vdesc"></p>
 </div>
 <div id="load">YUKLANMOQDA…</div>
 <div class="bar">
-  <span class="seg" role="group" aria-label="Forma varianti">
-    <button data-v="asl" class="alt">Asl</button><button data-v="a" class="alt">A</button><button data-v="b" class="alt">B</button>
-  </span>
   <label for="name">Ism familiya <input id="name" value="ISM FAMILIYA" maxlength="40" autocomplete="off"></label>
   <button id="front" class="alt">Old</button>
   <button id="side" class="alt">Yon</button>
@@ -153,21 +146,8 @@ for (const [k, v] of Object.entries(M.v)) {
   // oltin oyna akril (boshoqlar, A/B da sarlavha ham), lavhaning old yuziga yopishtirilgan
   put(extrude(v.gold, A, 0.3), goldMat, m => m.position.z = A / 2 + 0.08);
 }
-const about = {
-  asl: 'Asl dizayn — Corel faylidagi holati',
-  a: 'A — asl forma: lavha kengroq (76→92 mm), boshoq kattaroq, sarlavha oltin akril, qora akril 150×40',
-  b: 'B — yangi forma: yumshoq gumbaz tepa, boshoq poyasidan o\'sgan oltin barg-chiziq, sarlavha oltin akril',
-};
-const vbtn = [...document.querySelectorAll('[data-v]')];
-function show(k) {
-  if (!groups[k]) k = 'a';
-  for (const [g, grp] of Object.entries(groups)) grp.visible = g === k;
-  vbtn.forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k));
-  document.getElementById('vdesc').textContent = about[k];
-  history.replaceState(null, '', '#' + k);
-}
-vbtn.forEach(b => b.onclick = () => show(b.dataset.v));
-show(location.hash.slice(1));
+// tanlangan variant: A. Asl va B faqat ichki solishtirish uchun havolada: #asl, #b
+(groups[location.hash.slice(1)] ?? groups.a).visible = true;
 
 // MDF old tomonidagi oltin plastinka va ism
 const mdfFront = Math.max(...M.mdf.flatMap(p => p[0].map(q => -q[1])));
